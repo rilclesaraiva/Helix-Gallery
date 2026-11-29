@@ -52,7 +52,7 @@ class HelixDocumentsProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val cursor = MatrixCursor(ROOT_COLUMNS)
         cursor.addRow(
-            arrayOf(
+            arrayOf<Any?>(
                 ROOT_ID,
                 Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD,
                 R.mipmap.ic_launcher,
@@ -102,9 +102,9 @@ class HelixDocumentsProvider : DocumentsProvider() {
 
     private fun MatrixCursor.addNode(node: DocNode) {
         when (node) {
-            is DocFolder -> addRow(arrayOf(node.id, node.name, Document.MIME_TYPE_DIR, 0, node.lastModified, null))
+            is DocFolder -> addRow(arrayOf<Any?>(node.id, node.name, Document.MIME_TYPE_DIR, 0, node.lastModified, null))
             is DocFile -> addRow(
-                arrayOf(node.id, node.name, node.mimeType, Document.FLAG_SUPPORTS_THUMBNAIL, node.lastModified, node.sizeBytes),
+                arrayOf<Any?>(node.id, node.name, node.mimeType, Document.FLAG_SUPPORTS_THUMBNAIL, node.lastModified, node.sizeBytes),
             )
         }
     }
