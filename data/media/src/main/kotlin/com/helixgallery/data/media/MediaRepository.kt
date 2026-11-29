@@ -17,6 +17,9 @@ interface MediaRepository {
     /** A lista atual; se atualiza sozinha quando algo muda no aparelho. */
     val state: StateFlow<MediaState>
 
+    /** Lê a lista agora, na hora, na thread de quem chama (para quem não pode esperar o fluxo, como o seletor de arquivos). */
+    fun snapshot(): MediaState
+
     /** Pede ao Android para mover para a lixeira (ou restaurar); a pessoa confirma numa janela do sistema. */
     fun trashRequest(uris: List<String>, trash: Boolean): IntentSender
 

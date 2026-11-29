@@ -59,5 +59,18 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- Aparecer no app Arquivos e nos seletores do Android ("Abrir de"): fotos e vídeos por álbum, só leitura.
+             Só o sistema fala com o provedor (MANAGE_DOCUMENTS); outro app só recebe o que a pessoa escolher. -->
+        <provider
+            android:name=".HelixDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>
