@@ -363,6 +363,7 @@ private fun TextEditSheet(
     onDismiss: () -> Unit,
 ) {
     HelixModalSheet(onDismiss = onDismiss) {
+        val sheet = this
         var text by remember { mutableStateOf(initial) }
         val focus = remember { FocusRequester() }
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -380,13 +381,13 @@ private fun TextEditSheet(
                 if (canDelete) {
                     TextButton(onClick = {
                         onDelete()
-                        dismiss()
+                        sheet.dismiss()
                     }) { Text(stringResource(R.string.editor_text_delete)) }
                 }
                 Box(Modifier.weight(1f))
                 Button(onClick = {
                     onDone(text)
-                    dismiss()
+                    sheet.dismiss()
                 }) { Text(stringResource(R.string.editor_text_done)) }
             }
         }
