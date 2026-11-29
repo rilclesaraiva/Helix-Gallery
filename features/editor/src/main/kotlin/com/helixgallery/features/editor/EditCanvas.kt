@@ -152,7 +152,7 @@ internal fun EditCanvas(
     val onChangeNow by rememberUpdatedState(onCropChange)
     val frameColor = MaterialTheme.colorScheme.primary
     val dimColor = MaterialTheme.colorScheme.scrim
-    val free = params.aspect.lockRatio(dw, dh) == null
+    val free = params.aspect.lockRatio() == null
 
     val descBigger = stringResource(R.string.editor_crop_bigger)
     val descSmaller = stringResource(R.string.editor_crop_smaller)
@@ -192,7 +192,7 @@ internal fun EditCanvas(
                         val (w, h) = displaySize(image.width.toFloat(), image.height.toFloat(), p.rotationSteps)
                         total = Offset.Zero
                         start = p.crop
-                        handle = hitTest(pos, geoNow, p.crop, p.aspect.lockRatio(w, h) == null, touchRadius)
+                        handle = hitTest(pos, geoNow, p.crop, p.aspect.lockRatio() == null, touchRadius)
                         dragging = handle != null
                     },
                     onDragEnd = {
@@ -211,7 +211,7 @@ internal fun EditCanvas(
                         val p = paramsNow
                         val (w, ht) = displaySize(image.width.toFloat(), image.height.toFloat(), p.rotationSteps)
                         onChangeNow(
-                            start.dragged(h, total.x / (g.k * g.w), total.y / (g.k * g.h), p.aspect.lockRatio(w, ht), w, ht),
+                            start.dragged(h, total.x / (g.k * g.w), total.y / (g.k * g.h), p.aspect.lockRatio(), w, ht),
                         )
                     },
                 )

@@ -14,7 +14,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The Search tab. The bottom bar now has Photos and Albums only.
 
 ### Changed
-- **Photo editor, crop:** the crop is now a free frame you drag and resize over the whole photo (free shape, original, 1:1, 4:3, 3:4, 16:9 or 9:16). Picking a shape slides the frame to it and you can still move it, rotating turns the photo smoothly, and leaving the Crop tab closes the frame onto the photo with an animation. The zoom slider is gone (resize the frame instead). Sliders and filters now update instantly.
+- **Photo editor, crop:** the crop is now a free frame you drag and resize over the whole photo (free by default, or 1:1, 4:3, 3:4, 16:9 or 9:16). Picking a shape slides the frame to it and you can still move it, rotating turns the photo smoothly, and leaving the Crop tab closes the frame onto the photo with an animation. The zoom slider is gone (resize the frame instead). Sliders and filters now update instantly.
 - The Photos tab is now one continuous grid: no date titles or select-period circles (the date shows on a pill at the top of the screen while you scroll); albums and collections keep them. The photos at the outer corners of the grid are rounded, like Google Photos.
 - Pinching on the Photos tab only changes the number of columns; it no longer changes the layout used by albums. The "Photo layout" setting is now "Album layout".
 - The memory cards stay in place while you select photos (taps are disabled meanwhile). "On this day" is skipped for years without a 29 February, and refreshes when the day changes.

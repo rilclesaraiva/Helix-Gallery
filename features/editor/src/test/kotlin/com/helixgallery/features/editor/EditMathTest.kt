@@ -125,9 +125,8 @@ class EditMathTest {
         assertEquals(CropAspect.ThreeFour, CropAspect.FourThree.swapped())
         assertEquals(CropAspect.SixteenNine, CropAspect.NineSixteen.swapped())
         assertEquals(CropAspect.Free, CropAspect.Free.swapped())
-        assertEquals(null, CropAspect.Free.lockRatio(100f, 50f))
-        assertEquals(2f, CropAspect.Original.lockRatio(100f, 50f)!!, 1e-5f)
-        assertEquals(1f, CropAspect.Square.lockRatio(100f, 50f)!!, 1e-5f)
+        assertEquals(null, CropAspect.Free.lockRatio())
+        assertEquals(1f, CropAspect.Square.lockRatio()!!, 1e-5f)
     }
 
     @Test fun rotated_followsTheVisibleDirection_evenWhenFlipped() {

@@ -7,12 +7,9 @@ import kotlin.math.roundToInt
 
 internal enum class EditFilter { None, Mono, Sepia, Vivid, Cool, Warm, Fade }
 
-/**
- * Proporção do corte. [Free] não trava nada; [Original] trava na proporção da própria foto; as demais travam
- * nos valores fixos de [ratio] (largura / altura).
- */
+/** Proporção do corte. [Free] (o padrão) não trava nada; as demais travam nos valores fixos de [ratio] (largura / altura). */
 internal enum class CropAspect(val ratio: Float?) {
-    Free(null), Original(null), Square(1f), FourThree(4f / 3f), ThreeFour(3f / 4f), SixteenNine(16f / 9f), NineSixteen(9f / 16f);
+    Free(null), Square(1f), FourThree(4f / 3f), ThreeFour(3f / 4f), SixteenNine(16f / 9f), NineSixteen(9f / 16f);
 
     /** A mesma proporção depois de girar a foto um quarto de volta (4:3 vira 3:4). */
     fun swapped(): CropAspect = when (this) {
@@ -23,12 +20,8 @@ internal enum class CropAspect(val ratio: Float?) {
         else -> this
     }
 
-    /** Largura / altura que a moldura precisa ter numa foto de [imageW] x [imageH] pixels (null = livre). */
-    fun lockRatio(imageW: Float, imageH: Float): Float? = when (this) {
-        Free -> null
-        Original -> imageW / imageH
-        else -> ratio
-    }
+    /** Largura / altura que a moldura precisa ter (null = livre). */
+    fun lockRatio(): Float? = ratio
 }
 
 /**
@@ -163,7 +156,7 @@ internal data class EditParams(
     /** Quartos de volta; cresce e diminui sem limite (o app anima a diferença), vale `mod 4`. */
     val rotationSteps: Int = 0,
     val flipHorizontal: Boolean = false,
-    val aspect: CropAspect = CropAspect.Original,
+    val aspect: CropAspect = CropAspect.Free,
     val crop: CropFrame = CropFrame.Full,
     /** -1 a 1. */
     val brightness: Float = 0f,
@@ -174,7 +167,7 @@ internal data class EditParams(
     val filter: EditFilter = EditFilter.None,
 ) {
     val isUnchanged: Boolean
-        get() = copy(rotationSteps = rotationSteps.mod(4), aspect = CropAspect.Original, crop = if (crop.isFull) CropFrame.Full else crop) == EditParams()
+        get() = copy(rotationSteps = rotationSteps.mod(4), aspect = CropAspect.Free, crop = if (crop.isFull) CropFrame.Full else crop) == EditParams()
 
     /** Gira [clockwise] (do jeito que a pessoa vê); a moldura acompanha o mesmo trecho da foto. */
     fun rotated(clockwise: Boolean): EditParams {
@@ -192,7 +185,7 @@ internal data class EditParams(
     /** Escolhe a proporção; se for travada, a moldura vai para o maior retângulo dela (a pessoa move depois). */
     fun withAspect(choice: CropAspect, sourceW: Float, sourceH: Float): EditParams {
         val (w, h) = displaySize(sourceW, sourceH, rotationSteps)
-        val ratio = choice.lockRatio(w, h) ?: return copy(aspect = choice)
+        val ratio = choice.lockRatio() ?: return copy(aspect = choice)
         return copy(aspect = choice, crop = crop.fittedToRatio(ratio, w, h))
     }
 }

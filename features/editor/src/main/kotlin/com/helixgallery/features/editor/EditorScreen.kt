@@ -147,7 +147,6 @@ private fun tabLabel(tab: Tab): Int = when (tab) {
 
 private fun aspectLabel(aspect: CropAspect): Int = when (aspect) {
     CropAspect.Free -> R.string.editor_aspect_free
-    CropAspect.Original -> R.string.editor_aspect_original
     CropAspect.Square -> R.string.editor_aspect_square
     CropAspect.FourThree -> R.string.editor_aspect_4_3
     CropAspect.ThreeFour -> R.string.editor_aspect_3_4
