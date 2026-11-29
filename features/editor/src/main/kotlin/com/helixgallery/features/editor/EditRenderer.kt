@@ -12,7 +12,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 
 /**
- * Aplica as edições: gira e espelha, corta ao centro e passa a matriz de cor. A prévia e o arquivo
+ * Aplica as edições: gira e espelha, corta pela moldura e passa a matriz de cor. A prévia e o arquivo
  * salvo usam este mesmo código (o que se vê é o que se salva). [maxSide] limita o lado maior do resultado.
  */
 internal fun renderEdit(source: Bitmap, params: EditParams, maxSide: Int? = null): Bitmap {
@@ -25,7 +25,7 @@ internal fun renderEdit(source: Bitmap, params: EditParams, maxSide: Int? = null
     } else {
         Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
     }
-    val crop = cropRect(rotated.width, rotated.height, params.aspect.ratio, params.zoom)
+    val crop = cropRect(rotated.width, rotated.height, params.crop)
     var outW = crop.width
     var outH = crop.height
     if (maxSide != null && maxOf(outW, outH) > maxSide) {

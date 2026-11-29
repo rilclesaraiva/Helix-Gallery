@@ -4,7 +4,6 @@
 package com.helixgallery.features.editor
 
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -79,11 +77,11 @@ fun EditorScreen(
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(top = 64.dp, bottom = 8.dp)) {
                         preview?.let {
-                            Image(
-                                bitmap = it,
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            EditCanvas(
+                                image = it,
+                                params = params,
+                                cropping = tab == Tab.Crop,
+                                onCropChange = { frame -> viewModel.update { p -> p.copy(crop = frame) } },
                             )
                         }
                     }
@@ -107,7 +105,7 @@ fun EditorScreen(
                                 }
                             }
                             when (tab) {
-                                Tab.Crop -> CropControls(params, viewModel::update)
+                                Tab.Crop -> CropControls(params, viewModel::selectAspect, viewModel::rotate, viewModel::flip)
                                 Tab.Adjust -> AdjustControls(params, viewModel::update)
                                 Tab.Filters -> FilterControls(params, viewModel::update)
                             }
@@ -148,11 +146,13 @@ private fun tabLabel(tab: Tab): Int = when (tab) {
 }
 
 private fun aspectLabel(aspect: CropAspect): Int = when (aspect) {
+    CropAspect.Free -> R.string.editor_aspect_free
     CropAspect.Original -> R.string.editor_aspect_original
     CropAspect.Square -> R.string.editor_aspect_square
     CropAspect.FourThree -> R.string.editor_aspect_4_3
     CropAspect.ThreeFour -> R.string.editor_aspect_3_4
     CropAspect.SixteenNine -> R.string.editor_aspect_16_9
+    CropAspect.NineSixteen -> R.string.editor_aspect_9_16
 }
 
 private fun filterLabel(filter: EditFilter): Int = when (filter) {
@@ -166,30 +166,29 @@ private fun filterLabel(filter: EditFilter): Int = when (filter) {
 }
 
 @Composable
-private fun CropControls(params: EditParams, update: ((EditParams) -> EditParams) -> Unit) {
+private fun CropControls(
+    params: EditParams,
+    onAspect: (CropAspect) -> Unit,
+    onRotate: (clockwise: Boolean) -> Unit,
+    onFlip: () -> Unit,
+) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CropAspect.entries.forEach { aspect ->
             FilterChip(
                 selected = params.aspect == aspect,
-                onClick = { update { it.copy(aspect = aspect) } },
+                onClick = { onAspect(aspect) },
                 label = { Text(stringResource(aspectLabel(aspect))) },
             )
         }
     }
-    LabeledSlider(
-        label = stringResource(R.string.editor_zoom),
-        value = params.zoom,
-        range = 1f..3f,
-        onChange = { v -> update { it.copy(zoom = v) } },
-    )
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        IconButton(onClick = { update { it.copy(rotationSteps = (it.rotationSteps + 3) % 4) } }) {
+        IconButton(onClick = { onRotate(false) }) {
             Icon(HelixIcons.RotateLeft, contentDescription = stringResource(R.string.editor_rotate_left))
         }
-        IconButton(onClick = { update { it.copy(rotationSteps = (it.rotationSteps + 1) % 4) } }) {
+        IconButton(onClick = { onRotate(true) }) {
             Icon(HelixIcons.RotateRight, contentDescription = stringResource(R.string.editor_rotate_right))
         }
-        IconButton(onClick = { update { it.copy(flipHorizontal = !it.flipHorizontal) } }) {
+        IconButton(onClick = onFlip) {
             Icon(HelixIcons.Flip, contentDescription = stringResource(R.string.editor_flip))
         }
     }

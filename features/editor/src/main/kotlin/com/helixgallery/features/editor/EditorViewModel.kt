@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,13 +57,11 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
                 return@launch
             }
             source = bitmap
-            previewBase = withContext(Dispatchers.Default) { renderEdit(bitmap, EditParams(), PREVIEW_SIDE) }
+            val base = withContext(Dispatchers.Default) { renderEdit(bitmap, EditParams(), PREVIEW_SIDE) }
+            previewBase = base
+            // A tela gira, corta e põe a cor sobre esta imagem (sem refazer bitmap a cada mudança).
+            _preview.value = base.asImageBitmap()
             _load.value = EditorLoad.Ready
-            // Cada mudança refaz a prévia; se vier outra no meio, a antiga é descartada.
-            _params.collectLatest { p ->
-                val base = previewBase ?: return@collectLatest
-                _preview.value = withContext(Dispatchers.Default) { renderEdit(base, p).asImageBitmap() }
-            }
         }
     }
 
@@ -84,6 +81,15 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     fun update(change: (EditParams) -> EditParams) {
         _params.value = change(_params.value)
+    }
+
+    fun rotate(clockwise: Boolean) = update { it.rotated(clockwise) }
+
+    fun flip() = update { it.flipped() }
+
+    fun selectAspect(aspect: CropAspect) {
+        val base = previewBase ?: return
+        update { it.withAspect(aspect, base.width.toFloat(), base.height.toFloat()) }
     }
 
     fun reset() {
