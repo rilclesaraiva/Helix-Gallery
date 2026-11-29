@@ -12,13 +12,17 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-internal enum class MarkKind { Pen, Highlighter, Blur, Pixelate }
+internal enum class MarkKind { Pen, Highlighter, Blur, Pixelate, Text }
 
 /** Um ponto da marcação, em frações (0 a 1) da foto **original** (sem girar nem cortar). */
 internal data class MarkPoint(val x: Float, val y: Float)
@@ -28,6 +32,9 @@ internal sealed interface Mark
 
 /** Um traço de [kind]; [width] é fração do lado menor da foto; [color] é ARGB (ignorada em borrar e pixelar). */
 internal data class StrokeMark(val kind: MarkKind, val color: Int, val width: Float, val points: List<MarkPoint>) : Mark
+
+/** Um texto: [size] é a altura da letra em fração do lado menor da foto; ([x], [y]) é o centro, em frações da foto original. */
+internal data class TextMark(val text: String, val color: Int, val size: Float, val x: Float, val y: Float) : Mark
 
 /** Raio do borrão e tamanho do bloco do pixelado, em fração do lado menor da foto. */
 private const val BLUR_RADIUS = 0.015f
@@ -40,6 +47,7 @@ internal fun applyMarks(base: Bitmap, marks: List<Mark>): Bitmap {
     for (mark in marks) {
         when (mark) {
             is StrokeMark -> drawStroke(canvas, out, mark)
+            is TextMark -> drawText(canvas, out, mark)
         }
     }
     return out
@@ -79,7 +87,48 @@ private fun drawStroke(canvas: Canvas, bitmap: Bitmap, mark: StrokeMark) {
             canvas.drawPath(path, paint)
         }
         MarkKind.Blur, MarkKind.Pixelate -> cover(canvas, bitmap, path, width, mark.kind)
+        MarkKind.Text -> Unit
     }
+}
+
+private fun textLayout(mark: TextMark, w: Float, h: Float): StaticLayout {
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = mark.color
+        textSize = max(8f, mark.size * minOf(w, h))
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    val width = ceil(minOf(StaticLayout.getDesiredWidth(mark.text, paint), max(1f, w * 0.9f))).toInt().coerceAtLeast(1)
+    return StaticLayout.Builder.obtain(mark.text, 0, mark.text.length, paint, width)
+        .setAlignment(Layout.Alignment.ALIGN_CENTER)
+        .build()
+}
+
+/** Largura e altura do texto em frações de uma foto de [w] x [h] pixels (para saber onde a pessoa tocou). */
+internal fun textExtent(mark: TextMark, w: Float, h: Float): Pair<Float, Float> {
+    val layout = textLayout(mark, w, h)
+    return layout.width / w to layout.height / h
+}
+
+/** O índice do último texto de [marks] que cobre o ponto ([x], [y]) (frações da foto), com uma folga para o dedo. */
+internal fun hitText(marks: List<Mark>, x: Float, y: Float, w: Float, h: Float): Int? {
+    for (i in marks.indices.reversed()) {
+        val mark = marks[i] as? TextMark ?: continue
+        if (mark.text.isBlank()) continue
+        val (ew, eh) = textExtent(mark, w, h)
+        if (kotlin.math.abs(x - mark.x) <= ew / 2f + 0.03f && kotlin.math.abs(y - mark.y) <= eh / 2f + 0.03f) return i
+    }
+    return null
+}
+
+private fun drawText(canvas: Canvas, bitmap: Bitmap, mark: TextMark) {
+    if (mark.text.isBlank()) return
+    val w = bitmap.width.toFloat()
+    val h = bitmap.height.toFloat()
+    val layout = textLayout(mark, w, h)
+    canvas.save()
+    canvas.translate(mark.x * w - layout.width / 2f, mark.y * h - layout.height / 2f)
+    layout.draw(canvas)
+    canvas.restore()
 }
 
 /** Borra ou pixela só o que o traço cobre: refaz o trecho da foto e o recorta pela máscara do traço. */

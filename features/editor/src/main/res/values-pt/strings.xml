@@ -30,6 +30,11 @@
     <string name="editor_mark_color">Cor %1$d</string>
     <string name="editor_undo">Desfazer</string>
     <string name="editor_redo">Refazer</string>
+    <string name="editor_mark_text">Texto</string>
+    <string name="editor_text_title">Adicionar texto</string>
+    <string name="editor_text_label">Texto</string>
+    <string name="editor_text_done">Pronto</string>
+    <string name="editor_text_delete">Excluir</string>
     <string name="editor_brightness">Brilho</string>
     <string name="editor_contrast">Contraste</string>
     <string name="editor_saturation">Cor</string>

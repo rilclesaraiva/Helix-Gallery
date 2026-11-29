@@ -117,6 +117,16 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         update { it.copy(marks = it.marks + mark) }
     }
 
+    fun replaceMark(index: Int, mark: Mark) = update { p ->
+        if (index in p.marks.indices) p.copy(marks = p.marks.toMutableList().also { it[index] = mark }) else p
+    }
+
+    fun removeMark(index: Int) {
+        redo.clear()
+        _canRedo.value = false
+        update { p -> if (index in p.marks.indices) p.copy(marks = p.marks.toMutableList().also { it.removeAt(index) }) else p }
+    }
+
     fun undoMark() {
         val last = _params.value.marks.lastOrNull() ?: return
         redo.add(last)

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -60,6 +61,13 @@ private class Geo(
 
     /** O caminho inverso de [toScreen]: onde um ponto da tela cai na foto (frações da foto girada). */
     fun toDisplay(p: Offset): Offset = Offset(viewCx + (p.x - cx) / (k * w), viewCy + (p.y - cy) / (k * h))
+}
+
+/** Onde um ponto da tela cai na foto original (frações), desfazendo o giro e o espelho de [params]. */
+private fun Geo.toSource(screen: Offset, params: EditParams): MarkPoint {
+    val d = toDisplay(screen)
+    val (x, y) = displayToSource(d.x, d.y, params.rotationSteps, params.flipHorizontal)
+    return MarkPoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
 }
 
 /** O que a caneta/pincel da aba Marcação faz: [width] é fração do lado menor da foto. */
@@ -132,6 +140,8 @@ internal fun EditCanvas(
     modifier: Modifier = Modifier,
     marking: Marking? = null,
     onMark: (StrokeMark) -> Unit = {},
+    onTextTap: (point: MarkPoint, index: Int?) -> Unit = { _, _ -> },
+    onTextMove: (index: Int, x: Float, y: Float) -> Unit = { _, _, _ -> },
 ) {
     val spatial: FiniteAnimationSpec<Float> = helixSpatialSpec()
     val effects: FiniteAnimationSpec<Float> = helixEffectsSpec()
@@ -186,6 +196,8 @@ internal fun EditCanvas(
     LaunchedEffect(image) { pending.clear() }
     val markingNow by rememberUpdatedState(marking)
     val onMarkNow by rememberUpdatedState(onMark)
+    val onTextTapNow by rememberUpdatedState(onTextTap)
+    val onTextMoveNow by rememberUpdatedState(onTextMove)
     val geoNow by rememberUpdatedState(geo)
     val paramsNow by rememberUpdatedState(params)
     val onChangeNow by rememberUpdatedState(onCropChange)
@@ -219,14 +231,39 @@ internal fun EditCanvas(
             .fillMaxSize()
             .onSizeChanged { box = it }
             .then(a11y)
+            .pointerInput(marking?.kind == MarkKind.Text) {
+                if (markingNow?.kind != MarkKind.Text) return@pointerInput
+                detectTapGestures(
+                    onTap = { pos ->
+                        val p = paramsNow
+                        val at = geoNow.toSource(pos, p)
+                        onTextTapNow(at, hitText(p.marks, at.x, at.y, image.width.toFloat(), image.height.toFloat()))
+                    },
+                )
+            }
             .pointerInput(marking != null) {
                 if (markingNow == null) return@pointerInput
+                var dragText: Int? = null
+                var grab = MarkPoint(0f, 0f)
                 detectDragGestures(
                     onDragStart = { pos ->
-                        live.clear()
-                        live.add(pos)
+                        if (markingNow?.kind == MarkKind.Text) {
+                            val p = paramsNow
+                            val at = geoNow.toSource(pos, p)
+                            val index = hitText(p.marks, at.x, at.y, image.width.toFloat(), image.height.toFloat())
+                            dragText = index
+                            val text = index?.let { p.marks[it] as? TextMark }
+                            if (text != null) grab = MarkPoint(at.x - text.x, at.y - text.y)
+                        } else {
+                            live.clear()
+                            live.add(pos)
+                        }
                     },
                     onDragEnd = {
+                        if (markingNow?.kind == MarkKind.Text) {
+                            dragText = null
+                            return@detectDragGestures
+                        }
                         val mk = markingNow
                         if (mk != null && live.isNotEmpty()) {
                             val g = geoNow
@@ -242,10 +279,19 @@ internal fun EditCanvas(
                         }
                         live.clear()
                     },
-                    onDragCancel = { live.clear() },
+                    onDragCancel = {
+                        dragText = null
+                        live.clear()
+                    },
                     onDrag = { change, _ ->
                         change.consume()
-                        live.add(change.position)
+                        if (markingNow?.kind == MarkKind.Text) {
+                            val index = dragText ?: return@detectDragGestures
+                            val at = geoNow.toSource(change.position, paramsNow)
+                            onTextMoveNow(index, (at.x - grab.x).coerceIn(0f, 1f), (at.y - grab.y).coerceIn(0f, 1f))
+                        } else {
+                            live.add(change.position)
+                        }
                     },
                 )
             }
@@ -365,6 +411,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStrokeOverlay(
     points: List<Offset>,
     markColor: Color,
 ) {
+    if (marking.kind == MarkKind.Text) return
     val covering = marking.kind == MarkKind.Blur || marking.kind == MarkKind.Pixelate
     val cap = if (marking.kind == MarkKind.Highlighter) StrokeCap.Square else StrokeCap.Round
     drawPath(
