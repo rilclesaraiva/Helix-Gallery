@@ -16,6 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,6 +46,10 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()
 
+    private val redo = ArrayList<Mark>()
+    private val _canRedo = MutableStateFlow(false)
+    val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
+
     private var source: Bitmap? = null
     private var previewBase: Bitmap? = null
     private var started = false
@@ -59,9 +66,15 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
             source = bitmap
             val base = withContext(Dispatchers.Default) { renderEdit(bitmap, EditParams(), PREVIEW_SIDE) }
             previewBase = base
-            // A tela gira, corta e põe a cor sobre esta imagem (sem refazer bitmap a cada mudança).
             _preview.value = base.asImageBitmap()
             _load.value = EditorLoad.Ready
+            // A tela gira, corta e põe a cor sobre esta imagem sem refazê-la; só as marcações a refazem.
+            // Se vier outra marcação no meio, a antiga é descartada.
+            _params.map { it.marks }.distinctUntilChanged().collectLatest { marks ->
+                _preview.value = withContext(Dispatchers.Default) {
+                    (if (marks.isEmpty()) base else applyMarks(base, marks)).asImageBitmap()
+                }
+            }
         }
     }
 
@@ -93,7 +106,28 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     }
 
     fun reset() {
+        redo.clear()
+        _canRedo.value = false
         _params.value = EditParams()
+    }
+
+    fun addMark(mark: Mark) {
+        redo.clear()
+        _canRedo.value = false
+        update { it.copy(marks = it.marks + mark) }
+    }
+
+    fun undoMark() {
+        val last = _params.value.marks.lastOrNull() ?: return
+        redo.add(last)
+        _canRedo.value = true
+        update { it.copy(marks = it.marks.dropLast(1)) }
+    }
+
+    fun redoMark() {
+        val mark = redo.removeLastOrNull() ?: return
+        _canRedo.value = redo.isNotEmpty()
+        update { it.copy(marks = it.marks + mark) }
     }
 
     /** Salva uma cópia na galeria (o original não muda). [onDone] recebe se deu certo. */

@@ -187,4 +187,24 @@ class EditMathTest {
         val tiny = CropFrame(0.1f, 0.1f, 0.2f, 0.2f)
         assertEquals(tiny, tiny.scaledBy(0.5f))
     }
+
+    @Test fun displayToSource_undoesRotationAndFlip() {
+        assertEquals(0f to 0f, displayToSource(1f, 0f, 1, false))
+        assertEquals(0f to 0f, displayToSource(1f, 0f, 0, true))
+        assertEquals(0f to 0f, displayToSource(0f, 0f, 1, true))
+        assertEquals(0.3f to 0.8f, displayToSource(0.3f, 0.8f, 4, false))
+    }
+
+    @Test fun displayToSource_matchesForwardRotation() {
+        // Girando um quarto no sentido horário, o ponto (x, y) da foto original vai para (1 - y, x).
+        val (x, y) = displayToSource(1f - 0.25f, 0.6f, 1, false)
+        assertEquals(0.6f, x, 1e-5f)
+        assertEquals(0.25f, y, 1e-5f)
+    }
+
+    @Test fun marks_makeParamsChanged_andUndoRestores() {
+        val mark = StrokeMark(MarkKind.Pen, 0, 0.01f, listOf(MarkPoint(0.1f, 0.1f)))
+        assertFalse(EditParams(marks = listOf(mark)).isUnchanged)
+        assertTrue(EditParams(marks = listOf(mark)).copy(marks = emptyList()).isUnchanged)
+    }
 }

@@ -135,6 +135,23 @@ internal fun CropFrame.fittedToRatio(ratio: Float, imageW: Float, imageH: Float)
     return CropFrame(l, t, l + w, t + h)
 }
 
+/**
+ * Onde um ponto da foto como a pessoa a vê ([u], [v] em frações da foto girada e espelhada) cai na foto original.
+ * É o caminho inverso de girar [steps] quartos de volta e depois espelhar.
+ */
+internal fun displayToSource(u: Float, v: Float, steps: Int, flip: Boolean): Pair<Float, Float> {
+    var x = if (flip) 1f - u else u
+    var y = v
+    repeat(steps.mod(4)) {
+        // Desfaz um quarto de volta no sentido horário: (u, v) vem de (x, y) = (v, 1 - u).
+        val nx = y
+        val ny = 1f - x
+        x = nx
+        y = ny
+    }
+    return x to y
+}
+
 /** As dimensões da foto (largura, altura) depois de [steps] quartos de volta. */
 internal fun displaySize(width: Float, height: Float, steps: Int): Pair<Float, Float> =
     if (steps.mod(2) == 0) width to height else height to width
@@ -165,6 +182,8 @@ internal data class EditParams(
     /** 0 a 2 (1 = igual). */
     val saturation: Float = 1f,
     val filter: EditFilter = EditFilter.None,
+    /** Caneta, realce, borrão e pixelado, na ordem em que foram feitos. */
+    val marks: List<Mark> = emptyList(),
 ) {
     val isUnchanged: Boolean
         get() = copy(rotationSteps = rotationSteps.mod(4), aspect = CropAspect.Free, crop = if (crop.isFull) CropFrame.Full else crop) == EditParams()

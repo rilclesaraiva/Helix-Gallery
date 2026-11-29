@@ -20,6 +20,16 @@
     <string name="editor_rotate_left">Rotate left</string>
     <string name="editor_rotate_right">Rotate right</string>
     <string name="editor_flip">Flip</string>
+    <string name="editor_markup">Mark up</string>
+    <string name="editor_mark_pen">Pen</string>
+    <string name="editor_mark_highlighter">Highlight</string>
+    <string name="editor_mark_blur">Blur</string>
+    <string name="editor_mark_pixelate">Pixelate</string>
+    <string name="editor_mark_size">Size</string>
+    <string name="editor_mark_cover_hint">Draw over what you want to hide. It is applied when you lift your finger.</string>
+    <string name="editor_mark_color">Color %1$d</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
     <string name="editor_brightness">Brightness</string>
     <string name="editor_contrast">Contrast</string>
     <string name="editor_saturation">Color</string>

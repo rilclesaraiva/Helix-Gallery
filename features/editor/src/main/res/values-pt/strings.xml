@@ -20,6 +20,16 @@
     <string name="editor_rotate_left">Girar para a esquerda</string>
     <string name="editor_rotate_right">Girar para a direita</string>
     <string name="editor_flip">Espelhar</string>
+    <string name="editor_markup">Marcação</string>
+    <string name="editor_mark_pen">Caneta</string>
+    <string name="editor_mark_highlighter">Realce</string>
+    <string name="editor_mark_blur">Borrar</string>
+    <string name="editor_mark_pixelate">Pixelar</string>
+    <string name="editor_mark_size">Tamanho</string>
+    <string name="editor_mark_cover_hint">Risque o que quer esconder. Aplica ao tirar o dedo.</string>
+    <string name="editor_mark_color">Cor %1$d</string>
+    <string name="editor_undo">Desfazer</string>
+    <string name="editor_redo">Refazer</string>
     <string name="editor_brightness">Brilho</string>
     <string name="editor_contrast">Contraste</string>
     <string name="editor_saturation">Cor</string>

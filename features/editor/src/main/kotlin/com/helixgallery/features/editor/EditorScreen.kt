@@ -5,6 +5,7 @@ package com.helixgallery.features.editor
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
@@ -28,13 +31,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,10 +52,11 @@ import com.helixgallery.core.designsystem.component.HelixFloatingBackButton
 import com.helixgallery.core.designsystem.component.HelixFloatingCircle
 import com.helixgallery.core.designsystem.component.HelixIcons
 import com.helixgallery.core.designsystem.component.HelixLoading
+import com.helixgallery.core.designsystem.theme.MarkupPalette
 
-private enum class Tab { Crop, Adjust, Filters }
+private enum class Tab { Crop, Markup, Adjust, Filters }
 
-/** Editor: girar, espelhar, cortar, ajustar e filtros. Salva uma cópia; o original não muda. */
+/** Editor: girar, espelhar, cortar, marcar (caneta, realce, borrão, pixelado), ajustar e filtros. Salva uma cópia; o original não muda. */
 @Composable
 fun EditorScreen(
     uri: String,
@@ -62,7 +72,12 @@ fun EditorScreen(
     val params by viewModel.params.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Crop) }
+    var markKind by rememberSaveable { mutableStateOf(MarkKind.Pen) }
+    var colorIndex by rememberSaveable { mutableIntStateOf(2) }
+    var markWidth by rememberSaveable(markKind) { mutableFloatStateOf(defaultMarkWidth(markKind)) }
+    val markColor = MarkupPalette[colorIndex].let { if (markKind == MarkKind.Highlighter) it.copy(alpha = 0.4f) else it }
     androidx.compose.runtime.LaunchedEffect(uri) { viewModel.open(uri) }
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -82,6 +97,8 @@ fun EditorScreen(
                                 params = params,
                                 cropping = tab == Tab.Crop,
                                 onCropChange = { frame -> viewModel.update { p -> p.copy(crop = frame) } },
+                                marking = if (tab == Tab.Markup) Marking(markKind, markColor, markWidth) else null,
+                                onMark = viewModel::addMark,
                             )
                         }
                     }
@@ -91,21 +108,37 @@ fun EditorScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Tab.entries.forEach { t ->
-                                    FilterChip(
-                                        selected = tab == t,
-                                        onClick = { tab = t },
-                                        label = { Text(stringResource(tabLabel(t))) },
-                                    )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Tab.entries.forEach { t ->
+                                        FilterChip(
+                                            selected = tab == t,
+                                            onClick = { tab = t },
+                                            label = { Text(stringResource(tabLabel(t))) },
+                                        )
+                                    }
                                 }
-                                Box(Modifier.weight(1f))
                                 if (!params.isUnchanged) {
                                     TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.editor_reset)) }
                                 }
                             }
                             when (tab) {
                                 Tab.Crop -> CropControls(params, viewModel::selectAspect, viewModel::rotate, viewModel::flip)
+                                Tab.Markup -> MarkupControls(
+                                    kind = markKind,
+                                    onKind = { markKind = it },
+                                    colorIndex = colorIndex,
+                                    onColor = { colorIndex = it },
+                                    width = markWidth,
+                                    onWidth = { markWidth = it },
+                                    canUndo = params.marks.isNotEmpty(),
+                                    canRedo = canRedo,
+                                    onUndo = viewModel::undoMark,
+                                    onRedo = viewModel::redoMark,
+                                )
                                 Tab.Adjust -> AdjustControls(params, viewModel::update)
                                 Tab.Filters -> FilterControls(params, viewModel::update)
                             }
@@ -141,6 +174,7 @@ fun EditorScreen(
 
 private fun tabLabel(tab: Tab): Int = when (tab) {
     Tab.Crop -> R.string.editor_crop
+    Tab.Markup -> R.string.editor_markup
     Tab.Adjust -> R.string.editor_adjust
     Tab.Filters -> R.string.editor_filters
 }
@@ -189,6 +223,90 @@ private fun CropControls(
         }
         IconButton(onClick = onFlip) {
             Icon(HelixIcons.Flip, contentDescription = stringResource(R.string.editor_flip))
+        }
+    }
+}
+
+private fun kindLabel(kind: MarkKind): Int = when (kind) {
+    MarkKind.Pen -> R.string.editor_mark_pen
+    MarkKind.Highlighter -> R.string.editor_mark_highlighter
+    MarkKind.Blur -> R.string.editor_mark_blur
+    MarkKind.Pixelate -> R.string.editor_mark_pixelate
+}
+
+/** Espessura de partida (fração do lado menor da foto) e o intervalo do controle, por ferramenta. */
+private fun defaultMarkWidth(kind: MarkKind): Float = when (kind) {
+    MarkKind.Pen -> 0.012f
+    MarkKind.Highlighter -> 0.035f
+    MarkKind.Blur, MarkKind.Pixelate -> 0.09f
+}
+
+private fun markWidthRange(kind: MarkKind): ClosedFloatingPointRange<Float> = when (kind) {
+    MarkKind.Pen -> 0.004f..0.04f
+    MarkKind.Highlighter -> 0.015f..0.08f
+    MarkKind.Blur, MarkKind.Pixelate -> 0.03f..0.2f
+}
+
+@Composable
+private fun MarkupControls(
+    kind: MarkKind,
+    onKind: (MarkKind) -> Unit,
+    colorIndex: Int,
+    onColor: (Int) -> Unit,
+    width: Float,
+    onWidth: (Float) -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MarkKind.entries.forEach { k ->
+            FilterChip(
+                selected = kind == k,
+                onClick = { onKind(k) },
+                label = { Text(stringResource(kindLabel(k))) },
+            )
+        }
+    }
+    LabeledSlider(stringResource(R.string.editor_mark_size), width, markWidthRange(kind), onWidth)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (kind == MarkKind.Pen || kind == MarkKind.Highlighter) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MarkupPalette.forEachIndexed { index, color ->
+                    val selected = index == colorIndex
+                    val colorDescription = stringResource(R.string.editor_mark_color, index + 1)
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(MaterialTheme.shapes.extraLarge)
+                            .background(color)
+                            .border(
+                                if (selected) 3.dp else 1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                MaterialTheme.shapes.extraLarge,
+                            )
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onColor(index) })
+                            .semantics { contentDescription = colorDescription },
+                    )
+                }
+            }
+        } else {
+            Text(
+                stringResource(R.string.editor_mark_cover_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        IconButton(enabled = canUndo, onClick = onUndo) {
+            Icon(HelixIcons.Undo, contentDescription = stringResource(R.string.editor_undo))
+        }
+        IconButton(enabled = canRedo, onClick = onRedo) {
+            Icon(HelixIcons.Redo, contentDescription = stringResource(R.string.editor_redo))
         }
     }
 }

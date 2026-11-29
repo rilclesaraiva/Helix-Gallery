@@ -12,18 +12,19 @@ import android.graphics.Paint
 import android.graphics.Rect
 
 /**
- * Aplica as edições: gira e espelha, corta pela moldura e passa a matriz de cor. A prévia e o arquivo
+ * Aplica as edições: desenha as marcações, gira e espelha, corta pela moldura e passa a matriz de cor. A prévia e o arquivo
  * salvo usam este mesmo código (o que se vê é o que se salva). [maxSide] limita o lado maior do resultado.
  */
 internal fun renderEdit(source: Bitmap, params: EditParams, maxSide: Int? = null): Bitmap {
+    val marked = if (params.marks.isEmpty()) source else applyMarks(source, params.marks)
     val matrix = Matrix().apply {
         postRotate(90f * (params.rotationSteps.mod(4)))
         if (params.flipHorizontal) postScale(-1f, 1f)
     }
     val rotated = if (matrix.isIdentity) {
-        source
+        marked
     } else {
-        Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        Bitmap.createBitmap(marked, 0, 0, marked.width, marked.height, matrix, true)
     }
     val crop = cropRect(rotated.width, rotated.height, params.crop)
     var outW = crop.width
@@ -43,5 +44,8 @@ internal fun renderEdit(source: Bitmap, params: EditParams, maxSide: Int? = null
         Rect(0, 0, outW, outH),
         paint,
     )
+    // As cópias intermediárias não servem mais (a original nunca é liberada aqui).
+    if (rotated !== source && rotated !== marked) rotated.recycle()
+    if (marked !== source) marked.recycle()
     return out
 }

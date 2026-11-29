@@ -11,7 +11,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,11 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -51,6 +57,31 @@ private class Geo(
     val viewCy: Float,
 ) {
     fun toScreen(nx: Float, ny: Float) = Offset(cx + k * (nx - viewCx) * w, cy + k * (ny - viewCy) * h)
+
+    /** O caminho inverso de [toScreen]: onde um ponto da tela cai na foto (frações da foto girada). */
+    fun toDisplay(p: Offset): Offset = Offset(viewCx + (p.x - cx) / (k * w), viewCy + (p.y - cy) / (k * h))
+}
+
+/** O que a caneta/pincel da aba Marcação faz: [width] é fração do lado menor da foto. */
+internal data class Marking(val kind: MarkKind, val color: Color, val width: Float)
+
+private class PendingStroke(val marking: Marking, val points: List<Offset>, val widthPx: Float)
+
+private fun smoothPath(points: List<Offset>): Path {
+    val path = Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points[0].x, points[0].y)
+    if (points.size == 1) {
+        path.lineTo(points[0].x + 0.1f, points[0].y)
+        return path
+    }
+    for (i in 1 until points.size) {
+        val prev = points[i - 1]
+        val cur = points[i]
+        path.quadraticTo(prev.x, prev.y, (prev.x + cur.x) / 2f, (prev.y + cur.y) / 2f)
+    }
+    path.lineTo(points.last().x, points.last().y)
+    return path
 }
 
 private fun handlePoints(tl: Offset, br: Offset, free: Boolean): List<Pair<CropHandle, Offset>> {
@@ -99,6 +130,8 @@ internal fun EditCanvas(
     cropping: Boolean,
     onCropChange: (CropFrame) -> Unit,
     modifier: Modifier = Modifier,
+    marking: Marking? = null,
+    onMark: (StrokeMark) -> Unit = {},
 ) {
     val spatial: FiniteAnimationSpec<Float> = helixSpatialSpec()
     val effects: FiniteAnimationSpec<Float> = helixEffectsSpec()
@@ -147,6 +180,12 @@ internal fun EditCanvas(
     val colors = remember(params.brightness, params.contrast, params.saturation, params.filter) {
         ColorFilter.colorMatrix(ColorMatrix(colorMatrix(params)))
     }
+    // O traço que o dedo está fazendo e os já soltos que ainda esperam a imagem refeita aparecer.
+    val live = remember { mutableStateListOf<Offset>() }
+    val pending = remember { mutableStateListOf<PendingStroke>() }
+    LaunchedEffect(image) { pending.clear() }
+    val markingNow by rememberUpdatedState(marking)
+    val onMarkNow by rememberUpdatedState(onMark)
     val geoNow by rememberUpdatedState(geo)
     val paramsNow by rememberUpdatedState(params)
     val onChangeNow by rememberUpdatedState(onCropChange)
@@ -180,6 +219,36 @@ internal fun EditCanvas(
             .fillMaxSize()
             .onSizeChanged { box = it }
             .then(a11y)
+            .pointerInput(marking != null) {
+                if (markingNow == null) return@pointerInput
+                detectDragGestures(
+                    onDragStart = { pos ->
+                        live.clear()
+                        live.add(pos)
+                    },
+                    onDragEnd = {
+                        val mk = markingNow
+                        if (mk != null && live.isNotEmpty()) {
+                            val g = geoNow
+                            val p = paramsNow
+                            val points = live.map { o ->
+                                val d = g.toDisplay(o)
+                                val (x, y) = displayToSource(d.x, d.y, p.rotationSteps, p.flipHorizontal)
+                                MarkPoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+                            }
+                            val widthPx = mk.width * minOf(image.width, image.height) * g.k
+                            pending.add(PendingStroke(mk, live.toList(), widthPx))
+                            onMarkNow(StrokeMark(mk.kind, mk.color.toArgb(), mk.width, points))
+                        }
+                        live.clear()
+                    },
+                    onDragCancel = { live.clear() },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        live.add(change.position)
+                    },
+                )
+            }
             .pointerInput(cropping) {
                 if (!cropping) return@pointerInput
                 var handle: CropHandle? = null
@@ -234,7 +303,16 @@ internal fun EditCanvas(
         if (rotating) {
             draw()
         } else {
-            clipRect(viewTl.x, viewTl.y, viewBr.x, viewBr.y) { draw() }
+            clipRect(viewTl.x, viewTl.y, viewBr.x, viewBr.y) {
+                draw()
+                // Pena e realce aparecem já como ficam; borrão e pixelado aparecem só demarcados
+                // até o dedo sair e a imagem refeita chegar.
+                val mk = markingNow
+                for (stroke in pending) drawStrokeOverlay(stroke.marking, stroke.widthPx, stroke.points, frameColor)
+                if (mk != null && live.isNotEmpty()) {
+                    drawStrokeOverlay(mk, mk.width * minOf(bw, bh) * geo.k, live.toList(), frameColor)
+                }
+            }
         }
 
         if (frameAlpha > 0.01f) {
@@ -279,4 +357,19 @@ internal fun EditCanvas(
             }
         }
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStrokeOverlay(
+    marking: Marking,
+    widthPx: Float,
+    points: List<Offset>,
+    markColor: Color,
+) {
+    val covering = marking.kind == MarkKind.Blur || marking.kind == MarkKind.Pixelate
+    val cap = if (marking.kind == MarkKind.Highlighter) StrokeCap.Square else StrokeCap.Round
+    drawPath(
+        smoothPath(points),
+        color = if (covering) markColor.copy(alpha = 0.45f) else marking.color,
+        style = Stroke(width = widthPx, cap = cap, join = StrokeJoin.Round),
+    )
 }
