@@ -60,17 +60,21 @@
             </intent-filter>
         </activity>
 
-        <!-- Aparecer no app Arquivos e nos seletores do Android ("Abrir de"): fotos e vídeos por álbum, só leitura.
-             Só o sistema fala com o provedor (MANAGE_DOCUMENTS); outro app só recebe o que a pessoa escolher. -->
-        <provider
-            android:name=".HelixDocumentsProvider"
-            android:authorities="${applicationId}.documents"
+        <!-- Escolher foto ou vídeo para outro app ("Abrir de" no app Arquivos, anexar...): abre a galeria do Helix
+             para a pessoa escolher e devolve só o que ela marcar. -->
+        <activity
+            android:name=".PickerActivity"
             android:exported="true"
-            android:grantUriPermissions="true"
-            android:permission="android.permission.MANAGE_DOCUMENTS">
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
             <intent-filter>
-                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="*/*" />
             </intent-filter>
-        </provider>
+        </activity>
     </application>
 </manifest>

@@ -52,4 +52,8 @@
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementos</item>
     </plurals>
+    <string name="picker_title">Selecciona fotos</string>
+    <string name="picker_all">Todas</string>
+    <string name="picker_empty">Nada que elegir aquí. Si aún no abriste Helix Gallery, ábrelo una vez y permite el acceso a tus fotos.</string>
+    <string name="picker_done">Seleccionar (%1$d)</string>
 </resources>

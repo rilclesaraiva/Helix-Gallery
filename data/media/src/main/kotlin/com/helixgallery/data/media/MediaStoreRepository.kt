@@ -65,8 +65,6 @@ internal class MediaStoreRepository(private val context: Context) : MediaReposit
         // ao voltar de outro app a lista já está pronta, sem recarregar nem piscar.
         .stateIn(scope, SharingStarted.Lazily, MediaState())
 
-    override fun snapshot(): MediaState = load()
-
     private fun load(): MediaState {
         val active = query(trashed = false).sortedByDescending { it.takenMs }
         val trashed = query(trashed = true).sortedByDescending { it.takenMs }
