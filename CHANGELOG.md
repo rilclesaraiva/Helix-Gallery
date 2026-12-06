@@ -16,6 +16,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The Search tab. The bottom bar now has Photos and Albums only.
 
 ### Changed
+- **Thumbnails load once:** photo and video thumbnails now come from the thumbnail the system already keeps on disk and live in a larger memory cache (40% of the app's memory budget instead of Coil's default). Scrolling to the end of the library and back no longer re-decodes every photo, and when a thumbnail does leave the cache it comes back almost instantly.
 - **Photo editor, crop:** the crop is now a free frame you drag and resize over the whole photo (free by default, or 1:1, 4:3, 3:4, 16:9 or 9:16). Picking a shape slides the frame to it and you can still move it, rotating turns the photo smoothly, and leaving the Crop tab closes the frame onto the photo with an animation. The zoom slider is gone (resize the frame instead). Sliders and filters now update instantly.
 - The Photos tab is now one continuous grid: no date titles or select-period circles (the date shows on a pill at the top of the screen while you scroll); albums and collections keep them. The photos at the outer corners of the grid are rounded, like Google Photos.
 - Pinching on the Photos tab only changes the number of columns; it no longer changes the layout used by albums. The "Photo layout" setting is now "Album layout".

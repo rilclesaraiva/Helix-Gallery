@@ -125,6 +125,7 @@ fun ZoomableImage(
     ) {
         HelixImage(
             uri = uri,
+            thumbnail = false,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()

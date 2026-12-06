@@ -104,6 +104,7 @@ internal fun TextAreaPicker(uri: String, onRead: (TextRegion) -> Unit, onCancel:
                 ) {
                     HelixImage(
                         uri = uri,
+                        thumbnail = false,
                         contentScale = ContentScale.Fit,
                         onImageSize = { w, h -> imageSize = w to h },
                         modifier = Modifier.fillMaxSize(),
