@@ -12,12 +12,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.size.Precision
-import coil3.size.Size
-import com.helixgallery.core.designsystem.image.THUMBNAIL_SIDE
-import com.helixgallery.core.designsystem.image.ThumbnailData
 import com.helixgallery.core.designsystem.image.isMediaStore
+import com.helixgallery.core.designsystem.image.thumbnailRequest
 
 /**
  * Imagem de uma foto ou de um quadro de vídeo. Só o design system conhece o Coil:
@@ -39,11 +35,7 @@ fun HelixImage(
     val parsed = remember(uri) { Uri.parse(uri) }
     val model: Any = remember(parsed, thumbnail) {
         if (thumbnail && parsed.isMediaStore()) {
-            ImageRequest.Builder(context)
-                .data(ThumbnailData(parsed))
-                .size(Size(THUMBNAIL_SIDE, THUMBNAIL_SIDE))
-                .precision(Precision.INEXACT)
-                .build()
+            thumbnailRequest(context, parsed)
         } else {
             parsed
         }

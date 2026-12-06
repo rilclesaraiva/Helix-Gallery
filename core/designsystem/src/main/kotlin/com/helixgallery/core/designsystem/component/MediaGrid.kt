@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import com.helixgallery.core.designsystem.image.ThumbnailPrefetch
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
@@ -172,6 +173,11 @@ fun MediaGrid(
             }
         }
         map
+    }
+    // Pré-carrega as miniaturas em volta da tela (o item 0 da grade é o cabeçalho, quando existe).
+    val headerOffset = if (header != null) 1 else 0
+    ThumbnailPrefetch(state, entries.size + headerOffset) { index ->
+        (currentEntries.getOrNull(index - headerOffset) as? GridEntry.Media)?.item?.uri
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),

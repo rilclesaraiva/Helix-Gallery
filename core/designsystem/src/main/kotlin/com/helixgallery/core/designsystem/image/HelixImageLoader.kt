@@ -15,12 +15,19 @@ import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
 import coil3.memory.MemoryCache
+import coil3.PlatformContext
+import coil3.request.ImageRequest
 import coil3.request.Options
+import coil3.size.Precision
+import coil3.size.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Lado (px) das miniaturas das grades: fixo, para que a mesma miniatura sirva a qualquer número de colunas. */
 internal const val THUMBNAIL_SIDE = 320
+
+/** Quantas telas de miniaturas cabem no cache (a tela, a janela à frente e a de trás). */
+internal const val PREFETCH_SCREENS_IN_CACHE = 8
 
 /** Miniatura de uma foto ou vídeo do MediaStore (pedida ao sistema, que a guarda em disco). */
 internal data class ThumbnailData(val uri: Uri)
@@ -63,6 +70,14 @@ internal class ThumbnailFetcher(private val data: ThumbnailData, private val opt
     }
 }
 
+/** O pedido de miniatura: o mesmo para a tela e para o pré-carregamento, assim os dois usam a mesma entrada do cache. */
+internal fun thumbnailRequest(context: PlatformContext, uri: Uri): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(ThumbnailData(uri))
+        .size(Size(THUMBNAIL_SIDE, THUMBNAIL_SIDE))
+        .precision(Precision.INEXACT)
+        .build()
+
 /** Fotos e vídeos do MediaStore usam a miniatura do sistema; o resto (cofre, arquivos) segue o caminho normal. */
 internal fun Uri.isMediaStore(): Boolean = scheme == "content" && authority == "media"
 
@@ -74,7 +89,13 @@ fun installHelixImageLoader(context: Context) {
     SingletonImageLoader.setSafe { platformContext ->
         ImageLoader.Builder(platformContext)
             .memoryCache {
-                MemoryCache.Builder().maxSizePercent(platformContext, 0.4).build()
+                // Pela tela, não pela memória do aparelho: umas 8 telas de miniaturas (a janela do pré-carregamento),
+                // com teto de 40% do orçamento de memória do app. Galeria gigante usa o mesmo que uma pequena.
+                val metrics = platformContext.resources.displayMetrics
+                val screenBytes = metrics.widthPixels.toLong() * metrics.heightPixels * 4
+                val activityManager = platformContext.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val ceiling = (activityManager.memoryClass * 1024L * 1024L * 0.4).toLong()
+                MemoryCache.Builder().maxSizeBytes(minOf(screenBytes * PREFETCH_SCREENS_IN_CACHE, ceiling)).build()
             }
             .components {
                 add(ThumbnailKeyer())
